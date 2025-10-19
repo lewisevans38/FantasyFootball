@@ -3,7 +3,7 @@ import numpy as np
 from sklearn.ensemble import RandomForestRegressor
 import os
 import matplotlib.pyplot as plt
-
+import pickle
 
 # Create Feature Set
 
@@ -58,8 +58,6 @@ def train_model(model, feature_set, target_set):
     return model, np.mean(training_prediction_error)
 
 
-
-
 model = RandomForestRegressor(n_estimators=500)
 
 
@@ -111,6 +109,10 @@ for player_filepath in test_set:
 print("Test Loop is Complete, the average absolute training error is {}".format(np.mean(test_errors)))
 
 
+pickle.dump(model, open("models/random_forest.pickle", "wb"))
+
+
+### Visualise Results
 figure, axs = plt.subplots(1,2, figsize = (20,10))
 
 axs[1].bar(['Train Error', 'Test Error'], [np.mean(training_errors), np.mean(test_errors)])
