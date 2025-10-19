@@ -58,77 +58,81 @@ def train_model(model, feature_set, target_set):
     return model, np.mean(training_prediction_error)
 
 
-model = RandomForestRegressor(n_estimators=500)
+
+if __name__ == '__main__':
 
 
-train_set = []
-test_set = []
-training_errors = []
-filepath = "data/2024 players/{}/gw.csv"
+    model = RandomForestRegressor(n_estimators=500)
 
 
-for idx, player_filepath in enumerate(os.listdir('data/2024 players')):
+    train_set = []
+    test_set = []
+    training_errors = []
+    filepath = "data/2024 players/{}/gw.csv"
 
-    
-    if idx%10==0:
-        test_set.append(player_filepath)
-    else:
-        train_set.append(player_filepath)
+
+    for idx, player_filepath in enumerate(os.listdir('data/2024 players')):
+
+
+        if idx%10==0:
+            test_set.append(player_filepath)
+        else:
+            train_set.append(player_filepath)
+
+
+            df = pd.read_csv(filepath.format(player_filepath))
+
+            if len(df) <10:
+                continue
+
+            
+            feature_set, target_set = create_feature_target_set(df)
+            model, error = train_model(model, feature_set, target_set)
+
+            training_errors.append(error)
+
+
+    print("Train Loop is Complete, the average absolute training error is {}".format(np.mean(training_errors)))
+
+    test_errors = []
+    for player_filepath in test_set:
 
 
         df = pd.read_csv(filepath.format(player_filepath))
-
         if len(df) <10:
             continue
 
-        
         feature_set, target_set = create_feature_target_set(df)
-        model, error = train_model(model, feature_set, target_set)
 
-        training_errors.append(error)
+        prediction_error = np.mean(np.abs(target_set - model.predict(feature_set)))
 
 
-print("Train Loop is Complete, the average absolute training error is {}".format(np.mean(training_errors)))
+        test_errors.append(prediction_error)
 
-test_errors = []
-for player_filepath in test_set:
-    
 
-    df = pd.read_csv(filepath.format(player_filepath))
-    if len(df) <10:
-        continue
+    print("Test Loop is Complete, the average absolute training error is {}".format(np.mean(test_errors)))
 
+
+    pickle.dump(model, open("models/random_forest.pickle", "wb"))
+
+
+    ### Visualise Results
+    figure, axs = plt.subplots(1,2, figsize = (20,10))
+
+    axs[1].bar(['Train Error', 'Test Error'], [np.mean(training_errors), np.mean(test_errors)])
+
+
+
+    ## Testing on Erling Haaland
+    filepath = "data/2025 players/{}/gw.csv"
+    df = pd.read_csv(filepath.format("Erling_Haaland_430"))
+
+
+    actual_performance = df['total_points'].shift(-1).fillna(0).to_numpy()[5:]
     feature_set, target_set = create_feature_target_set(df)
 
-    prediction_error = np.mean(np.abs(target_set - model.predict(feature_set)))
+    preds = model.predict(feature_set)[:,0] # Take Week 1 Prediction
 
-
-    test_errors.append(prediction_error)
-
-
-print("Test Loop is Complete, the average absolute training error is {}".format(np.mean(test_errors)))
-
-
-pickle.dump(model, open("models/random_forest.pickle", "wb"))
-
-
-### Visualise Results
-figure, axs = plt.subplots(1,2, figsize = (20,10))
-
-axs[1].bar(['Train Error', 'Test Error'], [np.mean(training_errors), np.mean(test_errors)])
-
-
-
-## Testing on Erling Haaland
-filepath = "data/2025 players/{}/gw.csv"
-df = pd.read_csv(filepath.format("Erling_Haaland_430"))
-
-
-actual_performance = df['total_points'].shift(-1).fillna(0).to_numpy()[5:]
-feature_set, target_set = create_feature_target_set(df)
-
-preds = model.predict(feature_set)[:,0] # Take Week 1 Prediction
-
-axs[0].plot(actual_performance, color = 'g', label = 'Actual Performance')
-axs[0].plot(preds, color = 'r', label = 'Predicted Performance')
-plt.show()
+    axs[0].plot(actual_performance, color = 'g', label = 'Actual Performance')
+    axs[0].plot(preds, color = 'r', label = 'Predicted Performance')
+    plt.show()
