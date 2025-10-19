@@ -12,15 +12,17 @@ def create_feature_target_set(df, timesteps = 5):
     Creatue Feature and Target arrays for an inputted player dataframe.
 
     '''
-
+    df = df.drop(columns = ['kickoff_time'])
     df['Week+1 Target Points'] = df['total_points'].shift(-1)
     df['Week+2 Target Points'] = df['total_points'].shift(-2)
     df['Week+3 Target Points'] = df['total_points'].shift(-3)
-    df = df.dropna()
+    df = df.fillna(df.mean())
 
 
-
-    feature_cols = [column for column in df.columns if column not in ['Week+1 Target Points', 'Week+2 Target Points','Week+3 Target Points', 'kickoff_time']]
+    feature_cols = [column for column in df.columns if column not in ['Week+1 Target Points', 'Week+2 Target Points','Week+3 Target Points', 'kickoff_time',
+                                                                      'mng_clean_sheets','mng_goals_scored','mng_loss','mng_underdog_draw','mng_underdog_win','mng_win',
+                                                                      'mng_draw','defensive_contribution','clearances_blocks_interceptions','tackles','recoveries']]
+    
     target_cols = ['Week+1 Target Points', 'Week+2 Target Points','Week+3 Target Points']
 
     feature_set = []
@@ -109,7 +111,22 @@ for player_filepath in test_set:
 print("Test Loop is Complete, the average absolute training error is {}".format(np.mean(test_errors)))
 
 
+figure, axs = plt.subplots(1,2, figsize = (20,10))
 
-plt.figure(figsize=(10,10))
-plt.bar(['Train Error', 'Test Error'], [np.mean(training_errors), np.mean(test_errors)])
+axs[1].bar(['Train Error', 'Test Error'], [np.mean(training_errors), np.mean(test_errors)])
+
+
+
+## Testing on Erling Haaland
+filepath = "data/2025 players/{}/gw.csv"
+df = pd.read_csv(filepath.format("Erling_Haaland_430"))
+
+
+actual_performance = df['total_points'].shift(-1).fillna(0).to_numpy()[5:]
+feature_set, target_set = create_feature_target_set(df)
+
+preds = model.predict(feature_set)[:,0] # Take Week 1 Prediction
+
+axs[0].plot(actual_performance, color = 'g', label = 'Actual Performance')
+axs[0].plot(preds, color = 'r', label = 'Predicted Performance')
 plt.show()
