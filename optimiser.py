@@ -103,7 +103,7 @@ if __name__ == '__main__':
     df_signal.index.name = 'Name'
     df_signal.index = [idx.replace("_"," ") for idx in df_signal.index]
 
-    current_team_list = list(pd.read_csv("data/Current Team.csv")['Current Team'])
+    current_team_list = list(pd.read_csv("Current Team.csv")['Current Team'])
     df_recommendation = run_optimiser(df_metadata, df_signal, current_team_list, current_budget = 1.7)
 
     print(df_recommendation)
