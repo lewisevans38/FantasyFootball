@@ -99,7 +99,7 @@ if __name__ == '__main__':
 
     df_metadata = update_data()
 
-    df_signal = pd.read_csv("Predicted Results using Random Forest.csv", index_col = 0).rename(columns={'Sum': 'Predicted Points'})
+    df_signal = pd.read_csv("predicted_results/Predicted Results using Random Forest.csv", index_col = 0).rename(columns={'Sum': 'Predicted Points'})
     df_signal.index.name = 'Name'
     df_signal.index = [idx.replace("_"," ") for idx in df_signal.index]
 
