@@ -103,6 +103,38 @@ def recommend_captain(df_signal, current_team_list):
     return df_current_team.sort_values(ascending=False)
 
 
+def recommend_starting_11(df_signal, df_metadata, current_team_list):
+
+
+    df_metadata['Week +1 Results'] = df_signal['Week +1 Results']
+    df_metadata = df_metadata.loc[current_team_list]
+    df_metadata = df_metadata.sort_values(by='Week +1 Results',ascending = False)
+
+    df_starting_XI = pd.DataFrame()
+
+    # Choose two strikers
+    
+    fwds = list(df_metadata[df_metadata['element_type']=='FWD']['element_type'].iloc[:2].index)
+    print("Recommended Strikers are:",fwds)
+    print("############")
+    # Choose 4 Midfielders
+
+    mids = list(df_metadata[df_metadata['element_type']=='MID'].iloc[:4].index)
+
+    # Choose 4 Defenders
+    print("Recommended Mids are:",mids)
+    print("############")
+
+    defs = list(df_metadata[df_metadata['element_type']=='DEF'].iloc[:4].index)
+    print("Recommended Defenders are:", defs)
+    print("############")
+    
+    
+    # Choose 1 GK
+    
+    gks = df_metadata[df_metadata['element_type']=='GK'].iloc[:1].index
+    print("Recommended Keeper is:", list(gks))
+    print("############")
 
 
 
@@ -128,8 +160,10 @@ if __name__ == '__main__':
     print("############")
     print("############")
     print("Recommended Captain:", recommend_captain(df_signal, current_team_list).index[0])
-
-
-
+    print("############")
+    print("############")
+    print("############")
+    print("Recommended Starting Eleven")
+    recommend_starting_11(df_signal, df_metadata, current_team_list)
 
 
