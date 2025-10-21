@@ -30,7 +30,7 @@ for player_filepath in (os.listdir('data/2025 players')):
     
     df_predicted_results.loc[player_name] = preds.squeeze()
     
-
+df_predicted_results['Predicted Points'] = df_predicted_results.sum(axis=1)
 df_predicted_results.to_csv("Predicted Results.csv")
 
 print("Done")

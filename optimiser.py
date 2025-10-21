@@ -73,7 +73,8 @@ def run_optimiser(df_metadata, df_signal, current_team_list, current_budget):
     # The optimiser is much simpler than I originally thought.
 
     # Loop through each player in current team and choose a player that has the same position
-    
+    index = [idx for idx in df_metadata.index if idx not in current_team_list]
+    #df_metadata = df_metadata.loc[index]    
     for player in current_team_list:
 
         player_position = df_metadata.loc[player,'element_type']
@@ -81,7 +82,9 @@ def run_optimiser(df_metadata, df_signal, current_team_list, current_budget):
 
         value_of_sell = df_metadata.loc[player,'now_cost'].item() + current_budget
 
-        df_options = df_metadata[df_metadata['element_type']==player_position]
+        df_options = df_metadata.loc[index]
+        df_options = df_options[df_options['element_type']==player_position]
+        
         df_options = df_options[df_options['now_cost'] < value_of_sell - 0.1].sort_values(by = 'Predicted Points', ascending = False).iloc[0]
         
         player_to_buy = df_options.name
@@ -97,9 +100,10 @@ def run_optimiser(df_metadata, df_signal, current_team_list, current_budget):
 
 if __name__ == '__main__':
 
+    print("Loading Metadata")
     df_metadata = update_data()
 
-    df_signal = pd.read_csv("predicted_results/Predicted Results using Random Forest.csv", index_col = 0).rename(columns={'Sum': 'Predicted Points'})
+    df_signal = pd.read_csv("predicted_results/Predicted Results using Random Forest 21stOct.csv", index_col = 0)#.rename(columns={'Sum': 'Predicted Points'})
     df_signal.index.name = 'Name'
     df_signal.index = [idx.replace("_"," ") for idx in df_signal.index]
 
