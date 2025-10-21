@@ -93,9 +93,18 @@ def run_optimiser(df_metadata, df_signal, current_team_list, current_budget):
         df_recommendation.loc[player, 'Player to Buy'] = player_to_buy
         df_recommendation.loc[player, 'Score Delta'] = score_delta
 
-
-
     return df_recommendation.sort_values(by = 'Score Delta', ascending= False)
+
+def recommend_captain(df_signal, current_team_list):
+
+    df_current_team = df_signal.loc[current_team_list]['Week +1 Results']
+
+
+    return df_current_team.sort_values(ascending=False)
+
+
+
+
 
 
 if __name__ == '__main__':
@@ -108,11 +117,17 @@ if __name__ == '__main__':
     df_signal.index = [idx.replace("_"," ") for idx in df_signal.index]
 
     current_team_list = list(pd.read_csv("Current Team.csv")['Current Team'])
-    df_recommendation = run_optimiser(df_metadata, df_signal, current_team_list, current_budget = 1.7)
+    
+    
+    print("Calculating Recommended Transfers")
+    
+    df_recommendation = run_optimiser(df_metadata, df_signal, current_team_list, current_budget = 0.7)
 
     print(df_recommendation)
-
-
+    print("############")
+    print("############")
+    print("############")
+    print("Recommended Captain:", recommend_captain(df_signal, current_team_list).index[0])
 
 
 
