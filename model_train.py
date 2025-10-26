@@ -8,7 +8,7 @@ import pickle
 shared_feature = list(pd.read_csv("Shared Feature.csv"))
 # Create Feature Set
 
-def create_feature_target_set(df,shared_feature, timesteps = 5):
+def create_feature_target_set(df,shared_feature = shared_feature, timesteps = 5):
     '''
     Creatue Feature and Target arrays for an inputted player dataframe.
 
@@ -90,8 +90,6 @@ def evaluate_model(model, test_set, experiment_name, filepath, shared_feature = 
 
     Output: If Model Save = True, saves test set results, along with model metrics like n_estimators, n_timesteps  etc
 
-
-
     '''
 
     test_errors = []
@@ -131,24 +129,8 @@ def evaluate_model(model, test_set, experiment_name, filepath, shared_feature = 
 
         pickle.dump(model, open(folder_filepath + "/random_forest.pickle", "wb"))
 
-    # Plot results
-    test_errors = np.array(test_errors)
 
-    p_5 = np.percentile(test_errors, 5)
-    p_50 = np.percentile(test_errors, 50)
-    p_75 = np.percentile(test_errors, 95)
-    average_error = np.mean(test_errors)
-
-
-    print("The Average Error is", average_error)
-
-
-    figure, axs = plt.subplots(1,1, figsize = (20,10))
-    axs.bar(['P5', 'P50', 'P95', 'EV'], [p_5,p_50,p_75, average_error], width = 0.2)
-
-    figure.suptitle(experiment_name)
-    plt.show()
-
+    print("Train Complete")
 
 
 
@@ -215,28 +197,3 @@ if __name__ == '__main__':
     
     evaluate_model(model, test_set, filepath= filepath, experiment_name = "Oct22, Random Forest 500 estimators, 2023-24 data", model_save=True )
 
-
-
-
-
-    '''
-    ### Visualise Results
-    figure, axs = plt.subplots(1,2, figsize = (20,10))
-
-    axs[1].bar(['Train Error', 'Test Error'], [np.mean(training_errors), np.mean(test_errors)])
-
-
-    ## Testing on Erling Haaland
-    filepath = "data/2025 players/{}/gw.csv"
-    df = pd.read_csv(filepath.format("Erling_Haaland_430"))
-
-
-    actual_performance = df['total_points'].shift(-1).fillna(0).to_numpy()[5:]
-    feature_set, target_set = create_feature_target_set(df)
-
-    preds = model.predict(feature_set)[:,0] # Take Week 1 Prediction
-
-    axs[0].plot(actual_performance, color = 'g', label = 'Actual Performance')
-    axs[0].plot(preds, color = 'r', label = 'Predicted Performance')
-    plt.show()
-    '''
