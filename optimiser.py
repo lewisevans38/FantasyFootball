@@ -110,41 +110,45 @@ def recommend_starting_11(df_signal, df_metadata, current_team_list):
     df_metadata = df_metadata.loc[current_team_list]
     df_metadata = df_metadata.sort_values(by='Week +1 Results',ascending = False)
 
-    df_starting_XI = pd.DataFrame()
+    starting_XI =[]
 
-    # Choose two strikers
     
-    fwds = list(df_metadata[df_metadata['element_type']=='FWD']['element_type'].iloc[:2].index)
-    print("Recommended Strikers are:",fwds)
-    print("############")
-    # Choose 4 Midfielders
-
-    mids = list(df_metadata[df_metadata['element_type']=='MID'].iloc[:4].index)
-
-    # Choose 4 Defenders
-    print("Recommended Mids are:",mids)
-    print("############")
-
-    defs = list(df_metadata[df_metadata['element_type']=='DEF'].iloc[:4].index)
-    print("Recommended Defenders are:", defs)
-    print("############")
+    # Choose one forward
     
+    fwds = list(df_metadata[df_metadata['element_type']=='FWD']['element_type'].iloc[:1].index)
+    starting_XI = starting_XI + fwds + []
+
+    # Choose 2 Midfielders
+
+    mids = list(df_metadata[df_metadata['element_type']=='MID'].iloc[:2].index)
+    starting_XI = starting_XI + mids + []
+
+    # Choose 3 Defenders
+
+    defs = list(df_metadata[df_metadata['element_type']=='DEF'].iloc[:3].index)
+    starting_XI = starting_XI + defs + []
     
     # Choose 1 GK
     
-    gks = df_metadata[df_metadata['element_type']=='GK'].iloc[:1].index
-    print("Recommended Keeper is:", list(gks))
-    print("############")
+    gks = list(df_metadata[df_metadata['element_type']=='GK'].iloc[:1].index)
+    starting_XI = starting_XI + gks + []
 
 
 
+    #After doing the mandatory picks, there are 4 players left to select
+
+    last_4 = df_metadata[~(df_metadata.index.isin(starting_XI))].sort_values(by='Week +1 Results',ascending = False).iloc[:4].index
+
+    starting_XI = starting_XI + list(last_4) + []
+
+    print(df_metadata.loc[starting_XI,'element_type'].sort_values())
 
 if __name__ == '__main__':
 
     print("Loading Metadata")
     df_metadata = update_data()
 
-    df_signal = pd.read_csv("predicted_results/Predicted Results using Random Forest 21stOct.csv", index_col = 0)#.rename(columns={'Sum': 'Predicted Points'})
+    df_signal = pd.read_csv("predicted_results/Predicted Results 27thOct.csv", index_col = 0)#.rename(columns={'Sum': 'Predicted Points'})
     df_signal.index.name = 'Name'
     df_signal.index = [idx.replace("_"," ") for idx in df_signal.index]
 
@@ -153,7 +157,7 @@ if __name__ == '__main__':
     
     print("Calculating Recommended Transfers")
     
-    df_recommendation = run_optimiser(df_metadata, df_signal, current_team_list, current_budget = 0.7)
+    df_recommendation = run_optimiser(df_metadata, df_signal, current_team_list, current_budget = 2.3)
 
     print(df_recommendation)
     print("############")
