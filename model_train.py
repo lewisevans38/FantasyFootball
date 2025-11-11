@@ -1,101 +1,14 @@
 import pandas as pd
 import numpy as np
-from sklearn.ensemble import RandomForestRegressor
 import os
-import matplotlib.pyplot as plt
+import json
+from preprocess import create_feature_target_set
+from sklearn.ensemble import RandomForestRegressor
+
 import pickle
 
-shared_feature = list(pd.read_csv("Shared Feature.csv"))
-# Create Feature Set
 
 
-# Helper Functions to add fixtures into the pipeline
-
-def calc_opposition(row, team_id):
-
-    if row['team_h'] == team_id:
-        return row['team_h_difficulty']
-    elif row['team_a']== team_id:
-        return row['team_a_difficulty']
-    else:
-        print("Crash Out")
-
-
-def add_next_x_fixtures(df_fixtures, row, timesteps):
-    '''
-    Function that adds next three week's fixtures
-    '''
-    try:
-        # Take the id of the current fixture
-        fixture_id = row['fixture']
-        current_round = row['round']
-        # Locate the player's team-id
-        if row['was_home']:
-            team_id = df_fixtures.loc[df_fixtures['id'] == fixture_id, 'team_h'].item()
-        else:
-            team_id = df_fixtures[df_fixtures['id'] == fixture_id]['team_a'].item()
-
-        df_next_games = df_fixtures#[df_fixtures['event']>current_round]
-        condition = (df_next_games['team_a']==team_id) | (df_next_games['team_h']==team_id)
-        df_next_games = df_next_games[condition]
-        df_next_games['Opposition'] = (df_next_games.apply(lambda row: calc_opposition(row,team_id), axis=1))
-        
-        return df_next_games.loc[df_next_games['event']== current_round+timesteps, 'Opposition'].item()
-        
-    except:
-
-        return 3
-
-
-
-def create_feature_target_set(df,df_fixtures, shared_feature = shared_feature, timesteps = 5):
-    '''
-    Creatue Feature and Target arrays for an inputted player dataframe.
-
-    '''
-
-
-    # Add fixtures to the pipeline
-
-
-    df['Week +1 Fixture'] = df.apply(lambda row: add_next_x_fixtures(df_fixtures, row, timesteps=1), axis =1)
-    df['Week +2 Fixture'] = df.apply(lambda row: add_next_x_fixtures(df_fixtures, row, timesteps=2), axis =1)
-    df['Week +3 Fixture'] = df.apply(lambda row: add_next_x_fixtures(df_fixtures, row, timesteps=3), axis =1)
-    
-
-
-    df = df.drop(columns = ['kickoff_time'])
-    df['Week+1 Target Points'] = df['total_points'].shift(-1)
-    df['Week+2 Target Points'] = df['total_points'].shift(-2)
-    df['Week+3 Target Points'] = df['total_points'].shift(-3)
-    df = df.fillna(df.mean())
-    
-    
-    feature_cols = [column for column in df.columns if column not in ['Week+1 Target Points', 'Week+2 Target Points','Week+3 Target Points', 'kickoff_time',
-                                                                      'mng_clean_sheets','mng_goals_scored','mng_loss','mng_underdog_draw','mng_underdog_win','mng_win',
-                                                                      'mng_draw','defensive_contribution','clearances_blocks_interceptions','tackles','recoveries', 'modified']]
-    
-    target_cols = ['Week+1 Target Points', 'Week+2 Target Points','Week+3 Target Points']
-
-    feature_set = []
-    target_set = []
-
-    for x in range(timesteps,len(df)):
-
-        feature_set.append(df.loc[x-(timesteps-1):x,feature_cols].to_numpy())
-        
-        target_set.append(df.loc[x,target_cols].to_numpy())
-
-
-    feature_set = np.array(feature_set)
-
-    target_set = np.array(target_set)
-
-    reshaped_feature_set = feature_set.reshape(len(df)-timesteps,timesteps*len(feature_cols))
-    reshaped_target_set = target_set.reshape(len(df)-timesteps,len(target_cols))
-
-
-    return reshaped_feature_set, reshaped_target_set
 
 
 def train_model(model, feature_set, target_set):
@@ -129,7 +42,7 @@ def create_train_test_set(filepath):
     return train_set, test_set
 
 
-def evaluate_model(model, df_fixture, test_set, experiment_name, filepath, shared_feature = shared_feature ,model_save = False):
+def evaluate_model(model, df_fixture, test_set, experiment_name, filepath, model_save = False):
     '''
     Inputs:
     Model -> The Random Forest Model for inputs
@@ -151,14 +64,15 @@ def evaluate_model(model, df_fixture, test_set, experiment_name, filepath, share
             test_errors.append(0)
             continue
 
-        feature_set, target_set = create_feature_target_set(df,df_fixtures, shared_feature)
+        feature_set, target_set = create_feature_target_set(df,df_fixtures)
         prediction_error = np.mean(np.abs(target_set - model.predict(feature_set)))
         test_errors.append(prediction_error)
 
-    
-    df_results = pd.DataFrame(test_errors, columns = ['Averaged Loss'], index = test_set)
 
     if model_save:
+
+        df_results = pd.DataFrame(test_errors, columns = ['Averaged Loss'], index = test_set)
+
         print("Saving " + experiment_name)
         
         folder_filepath = "experiments/{}".format(experiment_name)
@@ -182,13 +96,51 @@ def evaluate_model(model, df_fixture, test_set, experiment_name, filepath, share
 
     print("Train Complete")
 
+def save_historic_performance(model, df_fixtures, filepath, test_set, experiment_name):
+
+    dict_players = {}
+    for player_filepath in test_set:
+
+        df = pd.read_csv(filepath.format(player_filepath))
+        if len(df) <10:
+            continue
+
+
+        feature_set, target_set = create_feature_target_set(df, df_fixtures)
+        
+        preds = np.array(model.predict(feature_set))[:,0]
+        actuals = np.array(target_set)[:,0]
+        players_scores = {'Predicted Scores': list(preds), 'Actual Scores': list(actuals) }
+
+        dict_players[player_filepath] = players_scores
+
+    # Saving Historic Performance
+    folder_filepath = "experiments/{}".format(experiment_name)
+    try:
+        os.mkdir(folder_filepath)
+
+    except FileExistsError:
+        print("File Already Exists, Overwriting Results")
+
+
+    with open(folder_filepath+"/Historic Scores.json", "w") as fp:
+
+        json.dump(dict_players, fp, indent= 4)
+
+    return dict_players
+
 
 
 
 if __name__ == '__main__':
-
-    n_esimators = 80
     
+    n_esimators = 50
+    experiment_name = "2nd Nov, Random Forest {} estimators".format(n_esimators)
+
+
+
+
+
     print("Initialising Model")
 
 
@@ -216,7 +168,7 @@ if __name__ == '__main__':
         if len(df) <10:
             continue
 
-        feature_set, target_set = create_feature_target_set(df, shared_feature)
+        feature_set, target_set = create_feature_target_set(df, df_fixtures)
         model, error = train_model(model, feature_set, target_set)
         training_errors.append(error)   
 
@@ -232,7 +184,7 @@ if __name__ == '__main__':
         if len(df) <10:
             continue
 
-        feature_set, target_set = create_feature_target_set(df, df_fixtures, shared_feature)
+        feature_set, target_set = create_feature_target_set(df, df_fixtures)
 
         prediction_error = np.mean(np.abs(target_set - model.predict(feature_set)))
 
@@ -243,5 +195,5 @@ if __name__ == '__main__':
 
 
     
-    evaluate_model(model, df_fixtures, test_set, filepath= filepath, experiment_name = "2nd Nov, Random Forest {} estimators".format(n_esimators), model_save=True )
-
+    evaluate_model(model, df_fixtures, test_set, filepath= filepath, experiment_name = experiment_name, model_save=True )
+    save_historic_performance(model, df_fixtures, filepath, test_set, experiment_name)

@@ -1,0 +1,34 @@
+The next two big things I need to work on:
+
+A) Model Preparation and Validation
+
+- Make a validation pipeline and figure out some way to track previous performance.
+- Understand what the model is learning, e.g. answer questions like what features are important, what features 
+- Move test analysis into its own separate .py file. Have model train be preprocess and save only 
+
+
+B) PyTest for Cleaning Data Flows
+
+C)  
+--- 
+
+Should Model Train include the evaluate loop?
+Is the dataset consistent across all different types of models? XGBoost, Random Forest, Neural Nets etc.
+
+
+
+The ideal architecture is that I would have a script called model_train, which 
+
+
+
+
+
+#### Validation Pipeline, I need to make a better validation metric so that I can ensure that my 
+model is improving in predicting the performances of multiple different players, rather than just learning 
+to predict the low performance players.
+
+
+
+Next steps are to make a proper validation set. Learn best procedure for that.
+Find a way to filter between high performance and low performance players to prevent the model being biased 
+by low performing players.

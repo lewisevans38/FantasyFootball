@@ -12,6 +12,7 @@ constraints are broken.
 import os
 import pandas as pd
 import numpy as np
+import pulp
 
 
 ## Initialise Metadata
@@ -53,6 +54,9 @@ def update_data():
     df_current_value = pd.read_csv(most_recent_filepath).set_index('name')['value']
     df_current_value = df_current_value/10
     df_metadata['now_cost'] = df_current_value
+
+
+
 
     return df_metadata
 
@@ -103,7 +107,7 @@ def recommend_captain(df_signal, current_team_list):
     return df_current_team.sort_values(ascending=False)
 
 
-def recommend_starting_11(df_signal, df_metadata, current_team_list):
+def recommend_starting_11(df_metadata, df_signal, current_team_list):
 
 
     df_metadata['Week +1 Results'] = df_signal['Week +1 Results']
@@ -143,18 +147,86 @@ def recommend_starting_11(df_signal, df_metadata, current_team_list):
 
     print(df_metadata.loc[starting_XI,'element_type'].sort_values())
 
+def calculate_wildcard(df_metadata, df_signal, budget):
+    '''
+    Solves a Knapsack Optimisation Problem to select the best 15 players
+    '''
+
+    df_metadata['Predicted Score'] = df_signal['Predicted Points']
+    df_metadata = df_metadata.dropna()
+
+    player_ids = [i for i in range(len(df_metadata))]
+    player_points = list(df_metadata['Predicted Score'])
+    player_cost = list(df_metadata['now_cost'])
+
+
+
+    player_type = list(df_metadata['element_type'])
+
+    print("Starting Optimisation")
+    problem = pulp.LpProblem("FantasyFootball", pulp.LpMaximize)
+    
+    player_names = pulp.LpVariable.dicts("Select", range(len(player_type)), 0,1,cat = pulp.LpInteger)
+    
+
+
+    problem += pulp.lpSum([player_points[i] * player_names[player_ids[i]] for i in range(len(player_ids))])
+    problem += sum([player_cost[i]* player_names[player_ids[i]] for i in range(len(player_ids))])  <= budget
+  
+    # Select 2 gks  
+    problem += sum([player_names[player_ids[i]] for i in range(len(player_ids))\
+                            if player_type[i] == 'GK']) == int(2)
+    
+    # Select 5 Defenders
+
+    problem += sum([player_names[player_ids[i]] for i in range(len(player_ids))\
+                        if player_type[i] == 'DEF']) == int(5)
+    
+    # Select 5 Mids
+
+    problem += sum([ player_names[player_ids[i]] for i in range(len(player_ids))\
+                    if player_type[i] == 'MID']) == int(5)
+    
+    # Select 3 Forwards
+
+    problem += sum([ player_names[player_ids[i]] for i in range(len(player_ids))\
+                if player_type[i] == 'FWD']) == int(3)
+
+    
+    # Ensure only 15 are selected
+
+    problem += pulp.lpSum([player_names[player_ids[i]] for i in range(len(player_ids))]) == int(15)
+    
+    print("Solving")
+    problem.solve()
+
+    recommended_team_list = []
+    for i in range(len(player_ids)):
+
+        if pulp.value(player_names[i])==1:
+            recommended_team_list.append(df_metadata.index[i])
+
+    return recommended_team_list
+    
+
+
 if __name__ == '__main__':
 
     print("Loading Metadata")
     df_metadata = update_data()
 
-    df_signal = pd.read_csv("predicted_results/Predicted Results 27thOct.csv", index_col = 0)#.rename(columns={'Sum': 'Predicted Points'})
+    df_signal = pd.read_csv("Predicted Results 5th Nov.csv", index_col = 0)#.rename(columns={'Sum': 'Predicted Points'})
     df_signal.index.name = 'Name'
     df_signal.index = [idx.replace("_"," ") for idx in df_signal.index]
 
     current_team_list = list(pd.read_csv("Current Team.csv")['Current Team'])
     
+    print(pd.DataFrame(calculate_wildcard(df_metadata, df_signal, 100)))
     
+
+
+
+    '''
     print("Calculating Recommended Transfers")
     
     df_recommendation = run_optimiser(df_metadata, df_signal, current_team_list, current_budget = 2.3)
@@ -169,5 +241,5 @@ if __name__ == '__main__':
     print("############")
     print("Recommended Starting Eleven")
     recommend_starting_11(df_signal, df_metadata, current_team_list)
-
+    '''
 
