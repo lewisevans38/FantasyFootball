@@ -54,7 +54,7 @@ def update_data():
     df_current_value = pd.read_csv(most_recent_filepath).set_index('name')['value']
     df_current_value = df_current_value/10
     df_metadata['now_cost'] = df_current_value
-
+    df_metadata["team"] = df['team']
 
 
 
@@ -153,12 +153,12 @@ def calculate_wildcard(df_metadata, df_signal, budget):
     '''
 
     df_metadata['Predicted Score'] = df_signal['Predicted Points']
-    df_metadata = df_metadata.dropna()
+    df_metadata = df_metadata.filter(['element_type','now_cost','team','Predicted Score']).dropna().drop_duplicates()
 
     player_ids = [i for i in range(len(df_metadata))]
     player_points = list(df_metadata['Predicted Score'])
     player_cost = list(df_metadata['now_cost'])
-
+    player_team = list(df_metadata['team'])
 
 
     player_type = list(df_metadata['element_type'])
@@ -190,21 +190,33 @@ def calculate_wildcard(df_metadata, df_signal, budget):
     # Select 3 Forwards
 
     problem += sum([ player_names[player_ids[i]] for i in range(len(player_ids))\
-                if player_type[i] == 'FWD']) == int(3)
+                  if player_type[i] == 'FWD']) == int(3)
 
     
+    # Select no more than three from one team
+
     # Ensure only 15 are selected
 
-    problem += pulp.lpSum([player_names[player_ids[i]] for i in range(len(player_ids))]) == int(15)
+    problem += sum([player_names[player_ids[i]] for i in range(len(player_ids))]) == int(15)
     
+    for team in set(player_team):
+        problem += sum( player_names[player_ids[i]] for i in range(len(player_ids)) if player_team[i] == team)  <= 3
+
+
+
+
     print("Solving")
     problem.solve()
 
     recommended_team_list = []
     for i in range(len(player_ids)):
-
         if pulp.value(player_names[i])==1:
             recommended_team_list.append(df_metadata.index[i])
+
+
+    assert len(recommended_team_list)==15, "Crash Out"
+    
+
 
     return recommended_team_list
     
@@ -215,18 +227,12 @@ if __name__ == '__main__':
     print("Loading Metadata")
     df_metadata = update_data()
 
-    df_signal = pd.read_csv("Predicted Results 5th Nov.csv", index_col = 0)#.rename(columns={'Sum': 'Predicted Points'})
+    df_signal = pd.read_csv("predicted_results\Predicted Results 11th Nov.csv", index_col = 0)#.rename(columns={'Sum': 'Predicted Points'})
     df_signal.index.name = 'Name'
     df_signal.index = [idx.replace("_"," ") for idx in df_signal.index]
 
     current_team_list = list(pd.read_csv("Current Team.csv")['Current Team'])
-    
-    print(pd.DataFrame(calculate_wildcard(df_metadata, df_signal, 100)))
-    
-
-
-
-    '''
+     
     print("Calculating Recommended Transfers")
     
     df_recommendation = run_optimiser(df_metadata, df_signal, current_team_list, current_budget = 2.3)
@@ -240,6 +246,24 @@ if __name__ == '__main__':
     print("############")
     print("############")
     print("Recommended Starting Eleven")
-    recommend_starting_11(df_signal, df_metadata, current_team_list)
-    '''
+    recommend_starting_11(df_metadata, df_signal, current_team_list)
+    
 
+    print("############")
+    print("############")
+    print("############")
+    print("############")
+    print("############")
+    print("############")
+
+    print("Recommended Wildcard")
+    recommended_team_list = calculate_wildcard(df_metadata, df_signal, 300)
+    df = pd.DataFrame(df_signal.loc[recommended_team_list,'Predicted Points'],index = recommended_team_list)
+
+    df['Team'] = df_metadata.loc[recommended_team_list,'team']
+    df['Cost'] = df_metadata.loc[recommended_team_list,'now_cost']
+    
+    df.loc['Total'] = df.sum(axis=0)
+    df.loc['Total','Team'] = '-'
+    print(df)
+ 
