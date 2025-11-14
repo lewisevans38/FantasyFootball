@@ -13,7 +13,7 @@ import os
 import pandas as pd
 import numpy as np
 import pulp
-
+from collections import Counter
 
 ## Initialise Metadata
 def update_data():
@@ -70,27 +70,40 @@ def run_optimiser(df_metadata, df_signal, current_team_list, current_budget):
     '''
 
     df_recommendation = pd.DataFrame(columns=['Player to Buy', 'Score Delta'])
-
     df_metadata['Predicted Points'] = df_signal['Predicted Points']
-
-
-    # The optimiser is much simpler than I originally thought.
 
     # Loop through each player in current team and choose a player that has the same position
     index = [idx for idx in df_metadata.index if idx not in current_team_list]
-    #df_metadata = df_metadata.loc[index]    
+
+    # Work out number of players in team, and check that they arent higher than they should be
+
+    team_list = df_metadata.loc[current_team_list, 'team']
+
+    # Count Team Occurences 
+    counted_teams = Counter(team_list)
+    team_list = [team for team, num in counted_teams.items() if num >= 3]
+
+
+
     for player in current_team_list:
 
         player_position = df_metadata.loc[player,'element_type']
         current_predicted_points = df_metadata.loc[player, 'Predicted Points']
-
         value_of_sell = df_metadata.loc[player,'now_cost'].item() + current_budget
+        player_team = df_metadata.loc[player, 'team']
 
         df_options = df_metadata.loc[index]
         df_options = df_options[df_options['element_type']==player_position]
         
-        df_options = df_options[df_options['now_cost'] < value_of_sell - 0.1].sort_values(by = 'Predicted Points', ascending = False).iloc[0]
-        
+        # Take the list of all the teams that are not in the team list and 
+
+        filtered_list = [team for team in team_list if team != player_team]
+
+        if filtered_list:
+            df_options = df_options[~(df_options['team'].isin(filtered_list))]
+        df_options = df_options[df_options['now_cost'] < value_of_sell - 0.1].sort_values(by = 'Predicted Points', ascending = False).iloc[0]            
+
+
         player_to_buy = df_options.name
         score_delta = df_options['Predicted Points'] - current_predicted_points
     
@@ -215,8 +228,6 @@ def calculate_wildcard(df_metadata, df_signal, budget):
 
 
     assert len(recommended_team_list)==15, "Crash Out"
-    
-
 
     return recommended_team_list
     
@@ -257,13 +268,18 @@ if __name__ == '__main__':
     print("############")
 
     print("Recommended Wildcard")
-    recommended_team_list = calculate_wildcard(df_metadata, df_signal, 300)
+    recommended_team_list = calculate_wildcard(df_metadata, df_signal, 99)
     df = pd.DataFrame(df_signal.loc[recommended_team_list,'Predicted Points'],index = recommended_team_list)
 
     df['Team'] = df_metadata.loc[recommended_team_list,'team']
     df['Cost'] = df_metadata.loc[recommended_team_list,'now_cost']
+    df['Position'] = df_metadata.loc[recommended_team_list,'element_type']
+    
+
+    pd.DataFrame(df.index, columns=['Current Team']).set_index('Current Team').to_csv("Recommended Wildcard Team.csv")
     
     df.loc['Total'] = df.sum(axis=0)
     df.loc['Total','Team'] = '-'
+    df.loc['Total','Position'] = '-'
     print(df)
  
