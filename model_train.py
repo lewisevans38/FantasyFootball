@@ -20,7 +20,7 @@ def train_model(model, feature_set, target_set):
 
     training_prediction_error = np.abs(target_set -  model.predict(feature_set))
 
-    return model, np.mean(training_prediction_error)
+    return model, np.sum(training_prediction_error)
 
 
 def create_train_test_set(filepath):
@@ -135,7 +135,7 @@ def save_historic_performance(model, df_fixtures, filepath, test_set, experiment
 if __name__ == '__main__':
     
     n_esimators = 50
-    experiment_name = "2nd Nov, Random Forest {} estimators".format(n_esimators)
+    experiment_name = "16th Nov, Random Forest {} estimators".format(n_esimators)
 
 
 
@@ -173,7 +173,7 @@ if __name__ == '__main__':
         training_errors.append(error)   
 
 
-    print("Train Loop is Complete, the average absolute training error is {}".format(np.mean(training_errors)))
+    print("Train Loop is Complete, the average absolute training error is {}".format(np.sum(training_errors)))
 
     test_errors = []
     
@@ -186,12 +186,12 @@ if __name__ == '__main__':
 
         feature_set, target_set = create_feature_target_set(df, df_fixtures)
 
-        prediction_error = np.mean(np.abs(target_set - model.predict(feature_set)))
+        prediction_error = np.sum(np.abs(target_set - model.predict(feature_set)))
 
 
         test_errors.append(prediction_error)
 
-    print("Test Loop is Complete, the average absolute training error is {}".format(np.mean(test_errors)))
+    print("Test Loop is Complete, the average absolute training error is {}".format(np.sum(test_errors)))
 
 
     
