@@ -135,7 +135,7 @@ def save_historic_performance(model, df_fixtures, filepath, test_set, experiment
 if __name__ == '__main__':
     
     n_esimators = 50
-    experiment_name = "16th Nov, Random Forest {} estimators".format(n_esimators)
+    experiment_name = "17th Nov, Random Forest {} estimators".format(n_esimators)
 
 
 
@@ -196,4 +196,4 @@ if __name__ == '__main__':
 
     
     evaluate_model(model, df_fixtures, test_set, filepath= filepath, experiment_name = experiment_name, model_save=True )
-    save_historic_performance(model, df_fixtures, filepath, test_set, experiment_name)
+    save_historic_performance(model, df_fixtures, filepath, test_set, experiment_name)      

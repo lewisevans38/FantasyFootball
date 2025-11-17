@@ -147,15 +147,16 @@ def recommend_starting_11(df_metadata, df_signal, current_team_list):
     
     # Choose 1 GK
     
-    gks = list(df_metadata[df_metadata['element_type']=='GK'].iloc[:1].index)
-    starting_XI = starting_XI + gks + []
+    gks = (df_metadata[df_metadata['element_type']=='GK'].iloc[0].name)
+    starting_XI = starting_XI + [gks]
 
 
 
     #After doing the mandatory picks, there are 4 players left to select
 
-    last_4 = df_metadata[~(df_metadata.index.isin(starting_XI))].sort_values(by='Week +1 Results',ascending = False).iloc[:4].index
-
+    last_4 = df_metadata[(~(df_metadata.index.isin(starting_XI)))]
+    last_4 = (last_4[last_4['element_type'] != 'GK']).sort_values(by='Week +1 Results',ascending = False).iloc[:4].index
+    
     starting_XI = starting_XI + list(last_4) + []
 
     print(df_metadata.loc[starting_XI,'element_type'].sort_values())
@@ -238,7 +239,7 @@ if __name__ == '__main__':
     print("Loading Metadata")
     df_metadata = update_data()
 
-    df_signal = pd.read_csv("predicted_results\Predicted Results 11th Nov.csv", index_col = 0)#.rename(columns={'Sum': 'Predicted Points'})
+    df_signal = pd.read_csv("predicted_results\Predicted Results 17th Nov.csv", index_col = 0)#.rename(columns={'Sum': 'Predicted Points'})
     df_signal.index.name = 'Name'
     df_signal.index = [idx.replace("_"," ") for idx in df_signal.index]
 
@@ -246,7 +247,7 @@ if __name__ == '__main__':
      
     print("Calculating Recommended Transfers")
     
-    df_recommendation = run_optimiser(df_metadata, df_signal, current_team_list, current_budget = 2.3)
+    df_recommendation = run_optimiser(df_metadata, df_signal, current_team_list, current_budget = 2.9)
 
     print(df_recommendation)
     print("############")
@@ -276,7 +277,7 @@ if __name__ == '__main__':
     df['Position'] = df_metadata.loc[recommended_team_list,'element_type']
     
 
-    pd.DataFrame(df.index, columns=['Current Team']).set_index('Current Team').to_csv("Recommended Wildcard Team.csv")
+    #pd.DataFrame(df.index, columns=['Current Team']).set_index('Current Team').to_csv("Recommended Wildcard Team Mark2.csv")
     
     df.loc['Total'] = df.sum(axis=0)
     df.loc['Total','Team'] = '-'
