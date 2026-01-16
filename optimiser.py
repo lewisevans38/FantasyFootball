@@ -239,7 +239,7 @@ if __name__ == '__main__':
     print("Loading Metadata")
     df_metadata = update_data()
 
-    df_signal = pd.read_csv("predicted_results\Predicted Results 17th Nov.csv", index_col = 0)#.rename(columns={'Sum': 'Predicted Points'})
+    df_signal = pd.read_csv("predicted_results\Predicted Results 16th Jan.csv", index_col = 0)#.rename(columns={'Sum': 'Predicted Points'})
     df_signal.index.name = 'Name'
     df_signal.index = [idx.replace("_"," ") for idx in df_signal.index]
 
@@ -247,7 +247,7 @@ if __name__ == '__main__':
      
     print("Calculating Recommended Transfers")
     
-    df_recommendation = run_optimiser(df_metadata, df_signal, current_team_list, current_budget = 2.9)
+    df_recommendation = run_optimiser(df_metadata, df_signal, current_team_list, current_budget = 4.1)
 
     print(df_recommendation)
     print("############")

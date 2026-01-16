@@ -4,6 +4,7 @@ import os
 import json
 from preprocess import create_feature_target_set
 from sklearn.ensemble import RandomForestRegressor
+import gc
 
 import pickle
 
@@ -68,6 +69,57 @@ def match_name_to_filepath(player, folder_filepath):
 
 
 
+def train_loop(model, filepath, fixture_filepath, k_folds):
+    '''
+    
+    Inputs:
+    Model
+    Filepath
+    Fixture Filepath
+    K_Folds
+
+    '''
+    training_errors = []
+    test_errors = []
+
+    print("Loading in Filepaths")
+    loop_filepath = filepath + "/{}/gw.csv"
+    df_fixtures = pd.read_csv(fixture_filepath)
+
+
+    k_folds = {key: ([match_name_to_filepath(player_name, filepath) for player_name in k_folds[key]])  for key in k_folds}
+
+    train_set, test_set = build_train_test_folds(k_folds, "Fold 1")
+
+    for player_filepath in (train_set):
+
+        #print(player_filepath)
+        df = pd.read_csv(loop_filepath.format(player_filepath))
+        
+        if len(df) <10:
+            continue
+        
+        feature_set, target_set = create_feature_target_set(df, df_fixtures)
+        model, error = train_model(model, feature_set, target_set)
+        training_errors.append(error)   
+
+    for player_filepath in (test_set): 
+        
+        #print(player_filepath)
+        df = pd.read_csv(loop_filepath.format(player_filepath))
+        
+        if len(df) <10:
+            continue
+
+        feature_set, target_set = create_feature_target_set(df, df_fixtures)
+        _, error = train_model(model, feature_set, target_set)
+        test_errors.append(error)   
+
+
+
+    dict_performance = {"Train Set": np.mean(training_errors), "Test Set": np.mean(test_errors)}
+
+    return model, dict_performance
 
 
 
@@ -183,20 +235,150 @@ def save_model(model, experiment_name):
 
 if __name__ == '__main__':
     
-    n_esimators = 50
-    experiment_name = "5th January, With KFolds, Random Forest {} estimators".format(n_esimators)
 
-    print("Initialising Model")
 
-    model = RandomForestRegressor(n_estimators = n_esimators)
+    for n_estimators in [200]:
+        print(n_estimators)
+        experiment_name = "16th January, Random Forest {} estimators".format(n_estimators)
+        print("Initialising Model")
+        model = RandomForestRegressor(n_estimators = n_estimators)
 
-    training_errors = []
+        ## 2024 data
+        print("Loading in 2024 Data")
+        filepath = "data/2024 players"
+        fixture_filepath = "data/fixtures/fixtures_24.csv"
+        df_fixtures = pd.read_csv(fixture_filepath)
+
+
+        with open('fold_names.json', 'r') as file:
+
+            k_folds = json.load(file)
+
+        model_24, dict_performance = train_loop(model, filepath, fixture_filepath, k_folds)
+
+        # Replace player names with player filepaths
+
+        k_folds = {key: ([match_name_to_filepath(player_name, "data/2024 players") for player_name in k_folds[key]])  for key in k_folds}
+
+        train_set, test_set = build_train_test_folds(k_folds, "Fold 1")
+        
+        
+        ## 2025 data
+        print("Loading in 2025 Data")
+        filepath = "data/2025 players"
+        fixture_filepath = "data/fixtures/fixtures_25.csv"
+        df_fixtures = pd.read_csv(fixture_filepath)
+        loop_filepath = filepath + "/{}/gw.csv"
+
+        with open('fold_names_25.json', 'r') as file:
+
+            k_folds_25 = json.load(file)
+
+
+        model_25, dict_performance_25 = train_loop(model_24,filepath, fixture_filepath, k_folds_25)
+        
+        
+        ## Test performance of both models on the 2025 test set
+        k_folds_25 = {key: ([match_name_to_filepath(player_name, filepath) for player_name in k_folds_25[key]])  for key in k_folds_25}
+        train_set, test_set = build_train_test_folds(k_folds_25, "Fold 1")
+        
+        
+        def test_loop(model, test_set):
+            test_errors = []
+            for player_filepath in (test_set): 
+                
+                #print(player_filepath)
+                df = pd.read_csv(loop_filepath.format(player_filepath))
+                
+                if len(df) <10:
+                    continue
+
+                feature_set, target_set = create_feature_target_set(df, df_fixtures)
+                _, error = train_model(model, feature_set, target_set)
+                test_errors.append(error)
+
+            return test_errors
+
+
+
+        save_model(model_25,experiment_name)
+        
+        '''
+        # Test 2024
+
+        test_errors_24 = test_loop(model_24, test_set)
+        print("The model trained on just 2024's performance is {}".format(np.mean(test_errors_24)))
+
+
+        # Test 2025
+        test_errors_25 = test_loop(model_25, test_set)
+        print("The model trained on 2024 and 2025's performance is {}".format(np.mean(test_errors_25)))
+
+        
+
+        df = pd.DataFrame([np.mean(test_errors_24)], columns = ['2024'], index = ['Results'])
+        df['2025'] = [np.mean(test_errors_25)]
+
+        df.to_csv(experiment_name + ".csv")
+        '''
 
     
+    
+    
+    '''
+
+    dict_performance = {}
+    # Validation Pipeline
+    dict_model = {}
+    for fold_num in k_folds:
+        
+        print("We are now running " + fold_num)
+
+        model = RandomForestRegressor(n_estimators = n_esimators)
+
+        train_set, test_set = build_train_test_folds(k_folds, fold_num)
+
+        for idx, player_filepath in enumerate(train_set):
+
+            print(player_filepath)
+            df = pd.read_csv(filepath.format(player_filepath))
+            
+            if len(df) <10:
+                continue
+
+            feature_set, target_set = create_feature_target_set(df, df_fixtures)
+            model, error = train_model(model, feature_set, target_set)
+            training_errors.append(error)   
+        
+        test_errors = []
+        for idx, player_filepath in enumerate(test_set): 
+            
+            print(player_filepath)
+            df = pd.read_csv(filepath.format(player_filepath))
+            
+            if len(df) <10:
+                continue
+
+            feature_set, target_set = create_feature_target_set(df, df_fixtures)
+            model, error = train_model(model, feature_set, target_set)
+            test_errors.append(error)   
+
+        dict_model[fold_num] = model
+
+        dict_performance[fold_num] = {"Train Set": np.mean(training_errors), "Test Set": np.mean(test_errors)}
+        
+
+
+
+
+    print(dict_performance)
+
+    # Adding 2025 data into the mix
+
     ## 2024 data
-    print("Loading in 2024 Data")
-    filepath = "data/2024 players/{}/gw.csv"
-    fixture_filepath = "data/fixtures/fixtures_24.csv"
+    print("Loading in 2025 Data")
+    filepath = "data/2025 players/{}/gw.csv"
+    fixture_filepath = "data/fixtures/fixtures_25.csv"
 
     df_fixtures = pd.read_csv(fixture_filepath)
 
@@ -206,48 +388,73 @@ if __name__ == '__main__':
     with open('fold_names.json', 'r') as file:
 
         k_folds = json.load(file)
+    
+    # Replace player names with player filepaths
 
+    k_folds = {key: ([match_name_to_filepath(player_name, "data/2025 players") for player_name in k_folds[key]])  for key in k_folds}
 
     train_set, test_set = build_train_test_folds(k_folds, "Fold 1")
 
 
-    for idx, player_name in enumerate(train_set):
+    dict_performance = {}
+    # Validation Pipeline
+    training_errors = []
+    for fold_num in k_folds:
         
-        player_filepath = match_name_to_filepath(player_name, "data/2024 players")
-        print(player_filepath)
-        df = pd.read_csv(filepath.format(player_filepath))
+        print("We are now running " + fold_num)
+
+        model = dict_model[fold_num]
+
+        train_set, test_set = build_train_test_folds(k_folds, fold_num)
+
+        for idx, player_filepath in enumerate(train_set):
+
+            print(player_filepath)
+            try:
+                df = pd.read_csv(filepath.format(player_filepath))
+                
+                if len(df) <10:
+                    continue
+
+                feature_set, target_set = create_feature_target_set(df, df_fixtures)
+                model, error = train_model(model, feature_set, target_set)
+                training_errors.append(error)
+            except:
+                continue
         
-        if len(df) <10:
-            continue
+        test_errors = []
+        for idx, player_filepath in enumerate(test_set): 
+            
+            print(player_filepath)
+            try:
+                df = pd.read_csv(filepath.format(player_filepath))
+                
+                if len(df) <10:
+                    continue
 
-        feature_set, target_set = create_feature_target_set(df, df_fixtures)
-        model, error = train_model(model, feature_set, target_set)
-        training_errors.append(error)   
-    
+                feature_set, target_set = create_feature_target_set(df, df_fixtures)
+                model, error = train_model(model, feature_set, target_set)
+                test_errors.append(error)  
+            except:
+                continue 
 
+        dict_model[fold_num] = model
 
-    test_errors = []
-    for idx, player_name in enumerate(test_set): 
-        
-        player_filepath = match_name_to_filepath(player_name, "data/2024 players")
-        print(player_filepath)
-        df = pd.read_csv(filepath.format(player_filepath))
-        
-        if len(df) <10:
-            continue
+        dict_performance[fold_num] = {"Train Set": np.mean(training_errors), "Test Set": np.mean(test_errors)}
 
-        feature_set, target_set = create_feature_target_set(df, df_fixtures)
-        model, error = train_model(model, feature_set, target_set)
-        test_errors.append(error)   
-    
-    
-    
-
-    print("Training Error: ", np.mean(training_errors))
-    print("Test Error: ",np.mean(test_errors))
+    print(dict_performance)
 
 
-    save_model(model, experiment_name)
+
+
+    # I want to get the 2025 training data to work properly and then measure this against a test set to see if it improves the performance of the model.
+
+
+
+
+
+    #save_model(model, experiment_name)
 
     #evaluate_model(model, df_fixtures, test_set, filepath= filepath, experiment_name = experiment_name, model_save=True )
-    #save_historic_performance(model, df_fixtures, filepath, test_set, experiment_name)      
+    #save_historic_performance(model, df_fixtures, filepath, test_set, experiment_name)
+    '''
