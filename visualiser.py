@@ -1,61 +1,72 @@
-'''
-This script aims to present model results within a plotly dash app.
-The idea is that within a web-app, I can look at model metrics, and model performance for different players.
-
-Open decision on whether to include recommended decisions in here, or whether that should be a separate app.        
-
-'''
 import pandas as pd
 import numpy as np
-import matplotlib.pyplot as plt
+
+from dash import Dash, html, dcc, callback, Output, Input
+import plotly.express as px
+
+
+
 import json
 
 
-### Good things to show in the Visualiser:
+with open("Historic Scores 25.json", "r") as f:
+
+    dict_player_scores = json.load(f)
 
 
-# Evaluating Model Performance: It would be good to see the whole path for each player agaisnt historic performance
-# Plot Prediction agaisnt historic performance for test set
+player_names = dict_player_scores.keys()
 
 
-def plot_historic_performance(experiment_name, *player_names):
-    '''
-    Take filepath and plot performance against historic performance.
-    '''
 
-    filepath = "experiments/{}".format(experiment_name)
+app = Dash()
+
+app.layout = [
+    html.H1("Player Performance Tracker"),
+    dcc.Dropdown(list(player_names), "Erling_Haaland", id ="dropdown-player-names"),
+    dcc.Graph(id = "Player-Plots")
     
-    with open(filepath +"/Historic Scores.json") as f:
+]
 
-        dict_player_values = json.load(f)
+@callback(
+    Output("Player-Plots", "figure"),
+    Input("dropdown-player-names","value")
+    )
 
 
-    plt.figure(figsize=(15,10))
+def update_line_chart(player_name, dict_player_scores = dict_player_scores):
 
-    for player in player_names:
-        
-        plt.plot(dict_player_values[player]['Actual Scores'], label = player + " Actual")
-        plt.plot(dict_player_values[player]['Predicted Scores'], '--',label = player + " Predicted")
-        
+    # Receive a player name as the input
 
-    plt.legend()
-    plt.show()
+    df = pd.DataFrame(dict_player_scores[player_name])
+    #df.columns[0] = "GameWeeks"
 
+    return px.line(df)#, x = df['GameWeeks'], y = df[['Predicted Scores','Actual Scores']])#.update_layout(xaxis_title="Gameweek", yaxis_title="Game Week Sores")
+
+
+
+
+
+# Bar Charts showing Average Performance across train/test set. 
+
+
+def main():
+    pass
+
+
+
+
+
+
+    
 if __name__ == "__main__":
 
-    experiment_name = "2nd Nov, Random Forest 50 estimators"
+    
+    with open("Historic Scores 25.json", "r") as f:
 
+        dict_player_scores = json.load(f)
 
-    plot_historic_performance(experiment_name, "Bruno_Borges Fernandes_366" , "Danny_Welbeck_148")
+    app.run(debug=True)
 
-
-
-
-
-
-
-
-    pass
 
 
 
